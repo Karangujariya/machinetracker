@@ -1,0 +1,92 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:sizer/sizer.dart';
+
+import './services/language_service.dart';
+import './widgets/custom_error_widget.dart';
+import 'core/app_export.dart';
+import 'routes/app_routes.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // Initialize language service
+  await LanguageService().init();
+
+  bool hasShownError = false;
+
+  // 🚨 CRITICAL: Custom error handling - DO NOT REMOVE
+  ErrorWidget.builder = (FlutterErrorDetails details) {
+    if (!hasShownError) {
+      hasShownError = true;
+
+      // Reset flag after 3 seconds to allow error widget on new screens
+      Future.delayed(Duration(seconds: 5), () {
+        hasShownError = false;
+      });
+
+      return CustomErrorWidget(errorDetails: details);
+    }
+    return SizedBox.shrink();
+  };
+
+  GoRouter.optionURLReflectsImperativeAPIs = true;
+
+  // 🚨 CRITICAL: Device orientation lock - only on mobile, not web
+  if (!kIsWeb) {
+    await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  }
+
+  runApp(MyApp());
+}
+
+class MyApp extends StatefulWidget {
+  const MyApp({super.key});
+
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  final LanguageService _langService = LanguageService();
+
+  @override
+  void initState() {
+    super.initState();
+    _langService.addListener(_onLangChange);
+  }
+
+  void _onLangChange() => setState(() {});
+
+  @override
+  void dispose() {
+    _langService.removeListener(_onLangChange);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Sizer(
+      builder: (context, orientation, screenType) {
+        return MaterialApp.router(
+          title: 'MachineTracker',
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: ThemeMode.light,
+          // 🚨 CRITICAL: NEVER REMOVE OR MODIFY
+          builder: (context, child) {
+            return MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: TextScaler.linear(1.0)),
+              child: child!,
+            );
+          },
+          // 🚨 END CRITICAL SECTION
+          debugShowCheckedModeBanner: false,
+          routerConfig: appRouter,
+        );
+      },
+    );
+  }
+}
